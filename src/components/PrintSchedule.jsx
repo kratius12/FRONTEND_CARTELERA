@@ -6,6 +6,7 @@ import SoundSheet from "./SoundSheet";
 import TalksSheet from "./TalksSheet";
 import { isMonthKey, monthKey, monthLabel } from "./talksSheetUtils";
 import { downloadSheetPDF, sheetDate, upcomingSaturdayISO, isSaturdayISO } from "./weekendSheetUtils";
+import { savePdf } from "./html2pdfLoader";
 
 const API = import.meta.env.VITE_API_URL || "";
 
@@ -40,7 +41,7 @@ function downloadPDF(elementId, filename) {
         html2canvas: { scale: 3, useCORS: true, logging: false, letterRendering: true },
         jsPDF: { unit: "cm", format: "letter", orientation: "portrait" }
     };
-    window.html2pdf().from(element).set(opt).save();
+    savePdf(element, opt);
 }
 
 // ─── Menú principal ───────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import { useEffect, useState, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
 import "./PrintGroups.css";
+import { savePdf } from "./html2pdfLoader";
 
 const API = import.meta.env.VITE_API_URL || "";
 
@@ -27,7 +28,7 @@ function downloadPDF() {
     html2canvas: { scale: 3, useCORS: true, logging: false },
     jsPDF: { unit: "cm", format: "letter", orientation: "portrait" },
   };
-  window.html2pdf().from(element).set(opt).save();
+  savePdf(element, opt);
 }
 
 export default function PrintGroups() {

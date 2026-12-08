@@ -2,7 +2,7 @@
    ADMIN PANEL — Estilos
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* La fuente Inter se carga desde index.html (evita una petición bloqueante encadenada) */
 
 * {
   box-sizing: border-box;
