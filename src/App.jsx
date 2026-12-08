@@ -58,11 +58,18 @@ export default function App() {
     // 👇 IMPORTANTE: al cambiar programId, vuelve a "desconocido"
     setNextExists(null);
 
-    fetch(`${API}/api/programs/${programId + 1}`, { signal: controller.signal })
-      .then((res) => {
-        if (res.status === 404) return setNextExists(false);
+    // Pregunta solo si existe el siguiente (sin descargar el programa entero). Si el backend
+    // todavía no tiene /exists (404), se hace la comprobación de antes con el programa completo.
+    const checkFull = () =>
+      fetch(`${API}/api/programs/${programId + 1}`, { signal: controller.signal })
+        .then((res) => setNextExists(res.ok));
+
+    fetch(`${API}/api/programs/${programId + 1}/exists`, { signal: controller.signal })
+      .then(async (res) => {
+        if (res.status === 404) return checkFull();
         if (!res.ok) return setNextExists(false);
-        setNextExists(true);
+        const data = await res.json();
+        setNextExists(data.exists === true);
       })
       .catch((err) => {
         if (err.name !== "AbortError") setNextExists(false);
