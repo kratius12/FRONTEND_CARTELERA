@@ -1,6 +1,8 @@
 // src/components/weekendSheetUtils.js
 // Fechas y PDF de la hoja del Fin de semana (la usan /imprimir y el panel).
 
+import { savePdf } from "./html2pdfLoader";
+
 export const WEEKEND_TITLE = "Programación para el estudio de la atalaya";
 
 const MONTHS = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
@@ -34,13 +36,11 @@ export function sheetDate(iso) {
 
 export function downloadSheetPDF(elementId, filename) {
     const element = document.getElementById(elementId);
-    if (!element || !window.html2pdf) return false;
-    window.html2pdf().from(element).set({
+    return savePdf(element, {
         margin: [0.8, 0.8, 0.8, 0.8],
         filename,
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: { scale: 3, useCORS: true, logging: false, letterRendering: true },
         jsPDF: { unit: "cm", format: "letter", orientation: "portrait" },
-    }).save();
-    return true;
+    });
 }
