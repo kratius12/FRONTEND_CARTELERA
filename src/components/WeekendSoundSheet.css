@@ -1,0 +1,58 @@
+/* Hoja combinada Fin de semana + Sonido: las dos hojas, una debajo de la otra,
+   algo más compactas para que entren más semanas en una hoja carta.
+   En pantalla tiene el ancho útil de la hoja impresa (21.59 cm - 2 × 0.5 cm),
+   así lo que se mide es lo que sale en el papel. */
+.ws-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.ws-combo {
+    width: 20.59cm;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    background: #fff;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+
+.ws-combo .wk-sheet,
+.ws-combo .snd-sheet {
+    max-width: 100%;
+}
+
+/* Fin de semana */
+.ws-combo .wk-sheet-table td {
+    height: 30px;
+    padding: 1px 6px;
+}
+
+/* Sonido (pisa también la letra chica de teléfonos: aquí se ve tal cual se imprime) */
+.ws-combo .snd-sheet-table .snd-sheet-title,
+.ws-combo .snd-sheet-head th {
+    height: 30px;
+    padding: 2px 6px;
+    font-size: 15px;
+}
+
+.ws-combo .snd-sheet-table td {
+    height: 30px;
+    padding: 1px 6px;
+    font-size: 13px;
+}
+
+.ws-combo .snd-sheet-table td.snd-sheet-date {
+    font-size: 12px;
+}
+
+@media print {
+    .ws-scroll { overflow: visible; }
+    .ws-combo {
+        width: 100%;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+}

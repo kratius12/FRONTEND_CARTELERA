@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import "./PrintSchedule.css";
 import WeekendSheet from "./WeekendSheet";
 import SoundSheet from "./SoundSheet";
 import TalksSheet from "./TalksSheet";
+import WeekendSoundSheet from "./WeekendSoundSheet";
+import { MAX_WEEKS, addWeeks, pageBudget, rowsInWeeks, weeksWithData } from "./weekendSoundUtils";
 import { isMonthKey, monthKey, monthLabel } from "./talksSheetUtils";
 import { downloadSheetPDF, sheetDate, upcomingSaturdayISO, isSaturdayISO } from "./weekendSheetUtils";
 import { savePdf } from "./html2pdfLoader";
@@ -72,6 +74,10 @@ function MenuSelector({ onSelect }) {
                 <button onClick={() => onSelect("sound")} className="menu-card">
                     <span style={{ fontSize: "36px" }}>🎧</span>
                     <span className="menu-card-label">Sonido<br />(Audio, micrófonos y Zoom)</span>
+                </button>
+                <button onClick={() => onSelect("weekend-sound")} className="menu-card">
+                    <span style={{ fontSize: "36px" }}>🗓️</span>
+                    <span className="menu-card-label">Fin de semana y Sonido<br />(en la misma hoja)</span>
                 </button>
                 <button onClick={() => onSelect("talks")} className="menu-card">
                     <span style={{ fontSize: "36px" }}>🎤</span>
@@ -596,6 +602,92 @@ function SaturdaySheetView({ kind, onBack, initialStart, initialWeeks }) {
     );
 }
 
+// ─── Vista 7: Fin de semana y Sonido en la misma hoja ────────────────────────
+// Pide hasta MAX_WEEKS semanas de cada programa y quita semanas hasta que las dos
+// hojas quepan en una sola página carta (al imprimir y en el PDF).
+
+function WeekendSoundView({ onBack, initialStart }) {
+    const [start, setStart] = useState(isSaturdayISO(initialStart) ? initialStart : upcomingSaturdayISO());
+    const [data, setData] = useState(null);
+    const [error, setError] = useState("");
+    const [weeks, setWeeks] = useState(0);
+    const sheetRef = useRef(null);
+
+    useEffect(() => {
+        let alive = true;
+        const get = (endpoint) =>
+            fetch(`${API}${endpoint}?start=${start}&weeks=${MAX_WEEKS}`)
+                .then((r) => (r.ok ? r.json() : Promise.reject(new Error())));
+        Promise.all([get("/api/programs/weekend"), get("/api/programs/sound")])
+            .then(([weekend, sound]) => {
+                if (!alive) return;
+                const next = { weekend: weekend?.rows || [], sound: sound?.rows || [] };
+                setData(next);
+                setWeeks(weeksWithData(start, next.weekend, next.sound));
+                setError("");
+            })
+            .catch(() => { if (alive) setError("Error al cargar datos."); });
+        return () => { alive = false; };
+    }, [start]);
+
+    // Antes de pintar: si no cabe en la hoja, una semana menos (se repite hasta que quepa)
+    useLayoutEffect(() => {
+        const el = sheetRef.current;
+        if (!el || weeks <= 1) return;
+        if (el.scrollHeight > pageBudget(el.offsetWidth)) setWeeks((w) => w - 1);
+    }, [weeks, data]);
+
+    const pickStart = (value) => {
+        // Cualquier día elegido se lleva al sábado de esa semana
+        if (value) setStart(upcomingSaturdayISO(new Date(`${value}T12:00:00`)));
+    };
+
+    const weekendRows = data ? rowsInWeeks(data.weekend, start, weeks) : [];
+    const soundRows = data ? rowsInWeeks(data.sound, start, weeks) : [];
+    const lastSaturday = weeks > 0 ? addWeeks(start, weeks - 1) : start;
+
+    return (
+        <div className="print-page">
+            <div className="print-controls no-print">
+                <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
+                    <button onClick={onBack} className="print-btn" style={{ background: "#6b7280" }}>← Volver</button>
+                    <button onClick={() => window.print()} className="print-btn">🖨️ Imprimir</button>
+                    <button onClick={() => downloadSheetPDF("printable-area-weekend-sound", "fin_de_semana_y_sonido_oriente.pdf")} className="print-btn" style={{ background: "#10b981" }}>📥 Descargar PDF</button>
+                </div>
+                <div className="weekend-filters">
+                    <label>
+                        Desde el sábado
+                        <input type="date" value={start} onChange={(e) => pickStart(e.target.value)} />
+                    </label>
+                </div>
+                <p>
+                    {weeks > 0
+                        ? `${weeks} ${weeks === 1 ? "semana" : "semanas"} (las que caben en una hoja): del ${sheetDate(start).toLowerCase()} al ${sheetDate(lastSaturday).toLowerCase()}.`
+                        : "Elige desde qué sábado imprimir."}
+                </p>
+            </div>
+
+            {error && <div className="no-print" style={{ textAlign: "center", padding: "40px" }}>{error}</div>}
+            {!error && !data && <div className="no-print" style={{ textAlign: "center", padding: "40px" }}>Cargando programación...</div>}
+            {!error && data && weeks === 0 && (
+                <div className="no-print" style={{ textAlign: "center", padding: "40px" }}>
+                    No hay fin de semana ni sonido programados desde el {sheetDate(start).toLowerCase()}.
+                </div>
+            )}
+            {!error && data && weeks > 0 && (
+                <div className="printable-content ws-scroll">
+                    <WeekendSoundSheet
+                        ref={sheetRef}
+                        id="printable-area-weekend-sound"
+                        weekendRows={weekendRows}
+                        soundRows={soundRows}
+                    />
+                </div>
+            )}
+        </div>
+    );
+}
+
 // ─── Vista 6: Conferencias del mes ───────────────────────────────────────────
 
 function TalksView({ onBack, initialMonth }) {
@@ -642,9 +734,9 @@ function TalksView({ onBack, initialMonth }) {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
-// ?vista=fin-de-semana o ?vista=sonido abre directamente esa hoja
+// ?vista=fin-de-semana, ?vista=sonido o ?vista=fin-de-semana-y-sonido abre directamente esa hoja
 // (&desde=YYYY-MM-DD y &semanas=N, opcionales; los usa el botón del panel)
-const VIEW_PARAM = { "fin-de-semana": "weekend", sonido: "sound", conferencias: "talks" };
+const VIEW_PARAM = { "fin-de-semana": "weekend", sonido: "sound", conferencias: "talks", "fin-de-semana-y-sonido": "weekend-sound" };
 
 export default function PrintSchedule() {
     const [params, setParams] = useSearchParams();
@@ -659,6 +751,7 @@ export default function PrintSchedule() {
     if (view === "schedule") return <ScheduleView onBack={back} />;
     if (view === "meeting")  return <MeetingProgramsView onBack={back} />;
     if (view === "talks")    return <TalksView onBack={back} initialMonth={params.get("mes")} />;
+    if (view === "weekend-sound") return <WeekendSoundView onBack={back} initialStart={params.get("desde")} />;
     if (view === "weekend" || view === "sound") {
         return <SaturdaySheetView key={view} kind={view} onBack={back} initialStart={params.get("desde")} initialWeeks={Number(params.get("semanas"))} />;
     }
