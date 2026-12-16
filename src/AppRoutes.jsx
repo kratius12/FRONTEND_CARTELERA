@@ -1,36 +1,42 @@
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
-import App from "./App";
-import CurrentProgramRedirect from "./CurrentProgramRedirect";
-import AdminPage from "./admin/AdminPage";
-import Login from "./components/Login";
-import Register from "./components/Register";
-import { ForgotPassword, ResetPassword } from "./components/PasswordRecovery";
+import { lazy, Suspense } from "react";
 import ProtectedRoute from "./components/ProtectedRoute";
-import StagingPreview from "./StagingPreview";
-import CleaningSlide from "./CleaningSlide";
-import PrintSchedule from "./components/PrintSchedule";
-import PrintGroups from "./components/PrintGroups";
-import PreachingReportsPage from "./admin/PreachingReportsPage";
-import GroupReportPage from "./GroupReportPage";
-import PioneerProgressPage from "./admin/PioneerProgressPage";
-import {
-  AdminHome,
-  AdminNotFound,
-  EditProgramPage,
-  NewProgramPage,
-  PublishedProgramsPage,
-  RequirePermission,
-  StagingProgramsPage,
-} from "./admin/AdminPages";
-import UserManagement from "./admin/UserManagement";
-import StudentList from "./admin/StudentList";
-import GroupBoard from "./admin/GroupBoard";
-import ScheduleGenerator from "./admin/ScheduleGenerator";
-import CleaningManager from "./admin/CleaningManager";
-import AssignmentManager from "./admin/AssignmentManager";
-import WeekendSchedule from "./admin/WeekendSchedule";
-import SoundSchedule from "./admin/SoundSchedule";
-import TalksPage from "./admin/TalksPage";
+
+// Cada página se descarga solo cuando se abre: la cartelera pública ya no baja el panel.
+// Los estilos siguen cargándose todos al inicio (ver main.jsx), así que nada cambia de aspecto.
+const App = lazy(() => import("./App"));
+const CurrentProgramRedirect = lazy(() => import("./CurrentProgramRedirect"));
+const AdminPage = lazy(() => import("./admin/AdminPage"));
+const Login = lazy(() => import("./components/Login"));
+const Register = lazy(() => import("./components/Register"));
+const ForgotPassword = lazy(() => import("./components/PasswordRecovery").then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import("./components/PasswordRecovery").then((m) => ({ default: m.ResetPassword })));
+const StagingPreview = lazy(() => import("./StagingPreview"));
+const CleaningSlide = lazy(() => import("./CleaningSlide"));
+const PrintSchedule = lazy(() => import("./components/PrintSchedule"));
+const PrintGroups = lazy(() => import("./components/PrintGroups"));
+const PreachingReportsPage = lazy(() => import("./admin/PreachingReportsPage"));
+const GroupReportPage = lazy(() => import("./GroupReportPage"));
+const PioneerProgressPage = lazy(() => import("./admin/PioneerProgressPage"));
+const adminPage = (name) => lazy(() => import("./admin/AdminPages").then((m) => ({ default: m[name] })));
+const AdminHome = adminPage("AdminHome");
+const AdminNotFound = adminPage("AdminNotFound");
+const EditProgramPage = adminPage("EditProgramPage");
+const NewProgramPage = adminPage("NewProgramPage");
+const PublishedProgramsPage = adminPage("PublishedProgramsPage");
+const RequirePermission = adminPage("RequirePermission");
+const StagingProgramsPage = adminPage("StagingProgramsPage");
+const UserManagement = lazy(() => import("./admin/UserManagement"));
+const StudentList = lazy(() => import("./admin/StudentList"));
+const GroupBoard = lazy(() => import("./admin/GroupBoard"));
+const ScheduleGenerator = lazy(() => import("./admin/ScheduleGenerator"));
+const CleaningManager = lazy(() => import("./admin/CleaningManager"));
+const AssignmentManager = lazy(() => import("./admin/AssignmentManager"));
+const WeekendSchedule = lazy(() => import("./admin/WeekendSchedule"));
+const SoundSchedule = lazy(() => import("./admin/SoundSchedule"));
+const TalksPage = lazy(() => import("./admin/TalksPage"));
+
+const pageFallback = <div className="center-screen">Cargando…</div>;
 
 // Rutas anteriores del módulo de informes: llevan a las nuevas conservando ?mes=
 function LegacyReportsRedirect() {
@@ -49,6 +55,7 @@ const guard = (perm, element) => <RequirePermission perm={perm}>{element}</Requi
 
 export default function AppRoutes() {
   return (
+    <Suspense fallback={pageFallback}>
     <Routes>
       <Route path="/" element={<CurrentProgramRedirect />} />
       <Route path="/programs/:id" element={<App />} />
@@ -105,5 +112,6 @@ export default function AppRoutes() {
       <Route path="/informe-grupo/:token" element={<GroupReportPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }

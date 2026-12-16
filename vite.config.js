@@ -7,6 +7,10 @@ export default defineConfig({
   esbuild: {
     drop: ['console', 'debugger'],
   },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.test.{js,jsx}'],
+  },
   server: {
     proxy: {
       '/api': {

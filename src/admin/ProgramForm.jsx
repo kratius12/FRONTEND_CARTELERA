@@ -8,8 +8,17 @@ import { findStudent, normalizeName, pickerProblem } from "./studentPickerUtils"
 
 const API = import.meta.env.VITE_API_URL || "";
 
+// Claves estables para la lista (React) al insertar partes en medio.
+// Solo viven en el formulario: se quitan antes de guardar.
+let keySeq = 0;
+const newKey = () => `k${++keySeq}`;
+const withKey = (o) => (o._key ? o : { ...o, _key: newKey() });
+const stripKey = ({ _key, ...rest }) => rest; // eslint-disable-line no-unused-vars
+const insertAt = (arr, i, el) => [...arr.slice(0, i), el, ...arr.slice(i)];
+
 // Plantilla de sección vacía
 const emptySection = () => ({
+    _key: newKey(),
     type: "section",
     title: "",
     style: "gray",
@@ -19,6 +28,7 @@ const emptySection = () => ({
 
 // Plantilla de ítem vacío
 const emptyItem = () => ({
+    _key: newKey(),
     type: "bullet",
     text: "",
     minutes: "",
@@ -35,17 +45,18 @@ function extractPreParts(parts = []) {
     const result = [];
     for (const p of parts) {
         if (p.type === "section") break;
-        result.push(p);
+        result.push(withKey(p));
     }
-    return result.length ? result : [{ type: "song", text: "" }];
+    return result.length ? result : [withKey({ type: "song", text: "" })];
 }
 
 // Extrae las secciones del payload
 function extractSections(parts = []) {
     const secs = parts.filter((p) => p.type === "section");
-    return secs.length ? secs.map((s) => ({
+    return secs.length ? secs.map((s) => withKey({
         ...s,
         items: (s.items || []).map((it) => ({
+            _key: newKey(),
             type: it.type || "bullet",
             text: it.text || "",
             minutes: it.minutes ?? "",
@@ -61,7 +72,7 @@ function extractPostParts(parts = []) {
     for (let i = parts.length - 1; i >= 0; i--) {
         if (parts[i].type === "section") { lastSectionIdx = i; break; }
     }
-    return lastSectionIdx >= 0 ? parts.slice(lastSectionIdx + 1) : [];
+    return lastSectionIdx >= 0 ? parts.slice(lastSectionIdx + 1).map(withKey) : [];
 }
 
 export default function ProgramForm({ onSaved, initialData, editSource }) {
@@ -84,8 +95,8 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
         openingPrayer: "",
         closingPrayer: "",
     });
-    const [preParts, setPreParts] = useState([{ type: "song", text: "" }]);
-    const [sections, setSections] = useState([emptySection()]);
+    const [preParts, setPreParts] = useState(() => [withKey({ type: "song", text: "" })]);
+    const [sections, setSections] = useState(() => [emptySection()]);
     const [postParts, setPostParts] = useState([]);
 
     // Estudiantes para autocompletar encargados, presidente y oraciones
@@ -141,7 +152,8 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
             return updated;
         }));
     };
-    const addPrePart = () => setPreParts((p) => [...p, { type: "bullet", text: "", minutes: "" }]);
+    const addPrePart = () => setPreParts((p) => [...p, withKey({ type: "bullet", text: "", minutes: "" })]);
+    const insertPrePartBefore = (i) => setPreParts((p) => insertAt(p, i, withKey({ type: "bullet", text: "", minutes: "" })));
     const removePrePart = (i) => setPreParts((p) => p.filter((_, idx) => idx !== i));
 
     // ─── Helpers para post parts ───
@@ -155,7 +167,8 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
             return updated;
         }));
     };
-    const addPostPart = () => setPostParts((p) => [...p, { type: "song", text: "", minutes: "" }]);
+    const addPostPart = () => setPostParts((p) => [...p, withKey({ type: "song", text: "", minutes: "" })]);
+    const insertPostPartBefore = (i) => setPostParts((p) => insertAt(p, i, withKey({ type: "bullet", text: "", minutes: "" })));
     const removePostPart = (i) => setPostParts((p) => p.filter((_, idx) => idx !== i));
 
     // ─── Helpers para secciones ───
@@ -166,6 +179,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
     };
 
     const addSection = () => setSections((p) => [...p, emptySection()]);
+    const insertSectionBefore = (si) => setSections((p) => insertAt(p, si, emptySection()));
     const removeSection = (si) => setSections((p) => p.filter((_, i) => i !== si));
 
     const handleSectionTitleChange = (si, newTitle) => {
@@ -183,6 +197,14 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
         setSections((prev) =>
             prev.map((s, idx) =>
                 idx === si ? { ...s, items: [...s.items, emptyItem()] } : s
+            )
+        );
+    };
+
+    const insertItemBefore = (si, ii) => {
+        setSections((prev) =>
+            prev.map((s, idx) =>
+                idx === si ? { ...s, items: insertAt(s.items, ii, emptyItem()) } : s
             )
         );
     };
@@ -273,7 +295,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
                     "Content-Type": "application/json",
                     "Authorization": `Bearer ${token}` 
                 },
-                body: JSON.stringify({ items: section.items }),
+                body: JSON.stringify({ items: section.items.map(stripKey) }),
             });
             
             if (r.status === 401 || r.status === 403) {
@@ -286,7 +308,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
 
             // Overwrite section items with new items
             setSections((prev) =>
-                prev.map((s, idx) => (idx === si ? { ...s, items: data.items } : s))
+                prev.map((s, idx) => (idx === si ? { ...s, items: (data.items || []).map(withKey) } : s))
             );
 
             setToast("✅ Propuesta generada");
@@ -348,9 +370,9 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
                 closingPrayer: canonical(meta.closingPrayer),
             },
             parts: [
-                ...preParts.filter((p) => p.text),
+                ...preParts.filter((p) => p.text).map(stripKey),
                 ...sections.map((s) => ({
-                    ...s,
+                    ...stripKey(s),
                     items: s.items
                         .filter((it) => it.text)
                         .map((it) => {
@@ -364,7 +386,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
                             };
                         }),
                 })),
-                ...postParts.filter((p) => p.text),
+                ...postParts.filter((p) => p.text).map(stripKey),
             ],
         };
 
@@ -514,7 +536,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
             <fieldset className="form-fieldset">
                 <legend>Partes iniciales (canciones, introducción)</legend>
                 {preParts.map((p, i) => (
-                    <div key={i} className="form-row form-row--inline">
+                    <div key={p._key || i} className="form-row form-row--inline">
                         <select value={p.type} onChange={(e) => updatePrePart(i, "type", e.target.value)}>
                             <option value="song">Canción</option>
                             <option value="bullet">Punto</option>
@@ -535,6 +557,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
                                 style={{ width: 64 }}
                             />
                         )}
+                        <button type="button" className="icon-btn" onClick={() => insertPrePartBefore(i)} title="Insertar una parte nueva antes de esta" aria-label="Insertar parte antes">↑ +</button>
                         <button type="button" className="icon-btn danger" onClick={() => removePrePart(i)}>✕</button>
                     </div>
                 ))}
@@ -543,9 +566,12 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
 
             {/* ── SECCIONES ── */}
             {sections.map((sec, si) => (
-                <fieldset key={si} className="form-fieldset section-block">
+                <fieldset key={sec._key || si} className="form-fieldset section-block">
                     <legend>
                         Sección {si + 1}
+                        <button type="button" className="icon-btn small" onClick={() => insertSectionBefore(si)} style={{ marginLeft: 12 }} title="Insertar una sección nueva antes de esta">
+                            ↑ Insertar sección antes
+                        </button>
                         <button type="button" className="icon-btn danger small" onClick={() => removeSection(si)} style={{ marginLeft: 12 }}>
                             Eliminar sección
                         </button>
@@ -609,7 +635,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
                         {sec.items.map((item, ii) => {
                             const isSong = item.type === "song";
                             return (
-                                <div key={ii} className="item-block">
+                                <div key={item._key || ii} className="item-block">
                                     <div className="form-row form-row--inline">
                                         <select
                                             value={item.type || "bullet"}
@@ -636,6 +662,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
                                                 style={{ width: 64 }}
                                             />
                                         )}
+                                        <button type="button" className="icon-btn small" onClick={() => insertItemBefore(si, ii)} title="Insertar un punto nuevo antes de este" aria-label="Insertar punto antes">↑ +</button>
                                         <button type="button" className="icon-btn danger small" onClick={() => removeItem(si, ii)}>✕</button>
                                     </div>
 
@@ -683,7 +710,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
             <fieldset className="form-fieldset">
                 <legend>Partes finales (canciones, conclusión)</legend>
                 {postParts.map((p, i) => (
-                    <div key={i} className="form-row form-row--inline">
+                    <div key={p._key || i} className="form-row form-row--inline">
                         <select value={p.type} onChange={(e) => updatePostPart(i, "type", e.target.value)}>
                             <option value="song">Canción</option>
                             <option value="bullet">Punto</option>
@@ -705,6 +732,7 @@ export default function ProgramForm({ onSaved, initialData, editSource }) {
                                 style={{ width: 64 }}
                             />
                         )}
+                        <button type="button" className="icon-btn" onClick={() => insertPostPartBefore(i)} title="Insertar una parte nueva antes de esta" aria-label="Insertar parte antes">↑ +</button>
                         <button type="button" className="icon-btn danger" onClick={() => removePostPart(i)}>✕</button>
                     </div>
                 ))}
