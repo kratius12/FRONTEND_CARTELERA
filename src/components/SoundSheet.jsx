@@ -7,15 +7,15 @@ import { fromISO } from "./weekendSheetUtils";
 
 const MONTHS = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
 
-// "PROGRAMACION DE SONIDO SEPTIEMBRE - OCTUBRE", según los sábados de la hoja
+// "PROGRAMACION DE SONIDO SEPTIEMBRE - OCTUBRE", del primer jueves al último sábado de la hoja
 function sheetTitle(rows) {
     if (!rows.length) return "PROGRAMACION DE SONIDO";
-    const first = MONTHS[fromISO(rows[0].date).getMonth()];
+    const first = MONTHS[fromISO(rows[0].midweek_date || rows[0].date).getMonth()];
     const last = MONTHS[fromISO(rows[rows.length - 1].date).getMonth()];
     return `PROGRAMACION DE SONIDO ${first === last ? first : `${first} - ${last}`}`;
 }
 
-// rows: [{ date: "YYYY-MM-DD", label: "5 - 8 DE SEPTIEMBRE", audio, micro, zoom }]
+// rows: [{ date: "YYYY-MM-DD" (sábado), midweek_date: "YYYY-MM-DD" (jueves), label: "17 - 19 DE DICIEMBRE", audio, micro, zoom }]
 export default function SoundSheet({ rows, id }) {
     const upper = (name) => (name || "").toLocaleUpperCase("es");
     return (

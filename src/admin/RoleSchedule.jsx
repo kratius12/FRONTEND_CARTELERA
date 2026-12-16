@@ -96,7 +96,7 @@ function rowNotes(row, roles) {
 function rowSubline(row, thisSaturday, w) {
   const year = fromISO(row.date).getFullYear();
   const now = row.date === thisSaturday ? `${cap(w.this)} · ` : "";
-  if (row.midweek_date) return `${now}${year} · ${dayName(row.date)} y ${dayName(row.midweek_date)}`;
+  if (row.midweek_date) return `${now}${year} · ${dayName(row.midweek_date)} y ${dayName(row.date)}`;
   return `${now}${year} · semana ${weekRange(row.date)}`;
 }
 
@@ -594,8 +594,8 @@ function RowEditor({ config, words: w, call, token, logout, row, takenDates, def
                 className="adm-input"
                 type="date"
                 value={shownMidweek}
-                min={addDays(date, 1)}
-                max={addDays(date, 6)}
+                min={addDays(date, -5)}
+                max={addDays(date, -1)}
                 onChange={(e) => setMidweek(e.target.value)}
               />
               <span className="adm-help">Cámbiala solo si esa semana la reunión cae otro día.</span>
@@ -864,7 +864,7 @@ function SheetCard({ config, rows, thisSaturday }) {
   const end = addDays(start, 7 * (weeks - 1));
   const sheetRows = rows
     .filter((r) => r.date >= start && r.date <= end)
-    .map((r) => ({ date: r.date, label: r.label, ...Object.fromEntries(config.roles.map(({ key }) => [key, r[key]?.name])) }));
+    .map((r) => ({ date: r.date, midweek_date: r.midweek_date, label: r.label, ...Object.fromEntries(config.roles.map(({ key }) => [key, r[key]?.name])) }));
   const Sheet = config.Sheet;
   const sheetId = `${config.key}-sheet-panel`;
 
