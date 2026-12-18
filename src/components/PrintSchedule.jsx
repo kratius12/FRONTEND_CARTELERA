@@ -5,7 +5,7 @@ import WeekendSheet from "./WeekendSheet";
 import SoundSheet from "./SoundSheet";
 import TalksSheet from "./TalksSheet";
 import WeekendSoundSheet from "./WeekendSoundSheet";
-import { MAX_WEEKS, addWeeks, pageBudget, rowsInWeeks, weeksWithData } from "./weekendSoundUtils";
+import { MAX_WEEKS, alignedRows, pageBudget, weeksWithData } from "./weekendSoundUtils";
 import { isMonthKey, monthKey, monthLabel } from "./talksSheetUtils";
 import { downloadSheetPDF, sheetDate, upcomingSaturdayISO, isSaturdayISO } from "./weekendSheetUtils";
 import { savePdf } from "./html2pdfLoader";
@@ -603,8 +603,9 @@ function SaturdaySheetView({ kind, onBack, initialStart, initialWeeks }) {
 }
 
 // ─── Vista 7: Fin de semana y Sonido en la misma hoja ────────────────────────
-// Pide hasta MAX_WEEKS semanas de cada programa y quita semanas hasta que las dos
-// hojas quepan en una sola página carta (al imprimir y en el PDF).
+// Pide hasta MAX_WEEKS semanas de cada programa, corta en el último sábado que tienen
+// los dos (así terminan en la misma fecha) y quita semanas hasta que las dos hojas
+// quepan en una sola página carta (al imprimir y en el PDF).
 
 function WeekendSoundView({ onBack, initialStart }) {
     const [start, setStart] = useState(isSaturdayISO(initialStart) ? initialStart : upcomingSaturdayISO());
@@ -642,9 +643,11 @@ function WeekendSoundView({ onBack, initialStart }) {
         if (value) setStart(upcomingSaturdayISO(new Date(`${value}T12:00:00`)));
     };
 
-    const weekendRows = data ? rowsInWeeks(data.weekend, start, weeks) : [];
-    const soundRows = data ? rowsInWeeks(data.sound, start, weeks) : [];
-    const lastSaturday = weeks > 0 ? addWeeks(start, weeks - 1) : start;
+    // Las dos hojas con las mismas semanas: terminan en la misma fecha
+    const { weekend: weekendRows, sound: soundRows } = data
+        ? alignedRows(data.weekend, data.sound, start, weeks)
+        : { weekend: [], sound: [] };
+    const lastSaturday = weekendRows.length ? weekendRows[weekendRows.length - 1].date : start;
 
     return (
         <div className="print-page">
@@ -661,8 +664,8 @@ function WeekendSoundView({ onBack, initialStart }) {
                     </label>
                 </div>
                 <p>
-                    {weeks > 0
-                        ? `${weeks} ${weeks === 1 ? "semana" : "semanas"} (las que caben en una hoja): del ${sheetDate(start).toLowerCase()} al ${sheetDate(lastSaturday).toLowerCase()}.`
+                    {weekendRows.length > 0
+                        ? `${weekendRows.length} ${weekendRows.length === 1 ? "semana" : "semanas"} en cada programa (las que caben en una hoja): del ${sheetDate(weekendRows[0].date).toLowerCase()} al ${sheetDate(lastSaturday).toLowerCase()}.`
                         : "Elige desde qué sábado imprimir."}
                 </p>
             </div>

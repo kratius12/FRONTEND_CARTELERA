@@ -36,14 +36,48 @@ export function rowsInWeeks(rows, start, weeks) {
     return (rows || []).filter((r) => day(r) >= start && day(r) <= last);
 }
 
-// Semanas desde `start` hasta el último sábado programado en cualquiera de las listas
+const MONTHS = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
+
+const lastDate = (rows, start) =>
+    (rows || []).reduce((last, r) => (day(r) >= start && day(r) > last ? day(r) : last), "");
+
+// Semanas desde `start` hasta el último sábado que tienen programado las dos listas
+// (el menor de los dos finales), así las dos hojas terminan en la misma fecha.
+// Si una lista no tiene nada, cuenta la otra.
 export function weeksWithData(start, ...lists) {
-    let last = "";
-    for (const rows of lists) {
-        for (const r of rows || []) {
-            if (day(r) >= start && day(r) > last) last = day(r);
-        }
-    }
-    if (!last) return 0;
+    const lasts = lists.map((rows) => lastDate(rows, start)).filter(Boolean);
+    if (!lasts.length) return 0;
+    const last = lasts.reduce((a, b) => (a < b ? a : b));
     return Math.round((fromISO(last) - fromISO(start)) / (7 * 86400000)) + 1;
+}
+
+// "17 - 19 DE DICIEMBRE": del jueves al sábado, como las filas de Sonido
+const thursdayOf = (saturdayISO) => {
+    const sat = fromISO(saturdayISO);
+    return new Date(sat.getFullYear(), sat.getMonth(), sat.getDate() - 2);
+};
+
+export function soundLabel(saturdayISO) {
+    const sat = fromISO(saturdayISO);
+    const thu = thursdayOf(saturdayISO);
+    if (thu.getMonth() === sat.getMonth()) return `${thu.getDate()} - ${sat.getDate()} DE ${MONTHS[sat.getMonth()]}`;
+    return `${thu.getDate()} DE ${MONTHS[thu.getMonth()]} - ${sat.getDate()} DE ${MONTHS[sat.getMonth()]}`;
+}
+
+// Filas de las dos hojas para esas semanas, una por sábado en cada hoja: si un sábado
+// solo está en una, en la otra va la fila vacía. Así tienen la misma cantidad y fechas.
+export function alignedRows(weekendRows, soundRows, start, weeks) {
+    const weekend = rowsInWeeks(weekendRows, start, weeks);
+    const sound = rowsInWeeks(soundRows, start, weeks);
+    const byDate = (rows) => new Map(rows.map((r) => [day(r), r]));
+    const w = byDate(weekend);
+    const s = byDate(sound);
+    const dates = [...new Set([...w.keys(), ...s.keys()])].sort();
+    return {
+        weekend: dates.map((d) => w.get(d) || { date: d, president: null, reader: null }),
+        sound: dates.map((d) => s.get(d) || {
+            date: d, midweek_date: toISO(thursdayOf(d)),
+            label: soundLabel(d), audio: null, micro: null, zoom: null,
+        }),
+    };
 }

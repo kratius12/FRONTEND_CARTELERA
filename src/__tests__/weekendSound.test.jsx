@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import PrintSchedule from "../components/PrintSchedule";
-import { PDF_RATIO, PRINT_HEIGHT_PX, addWeeks, pageBudget, rowsInWeeks, weeksWithData } from "../components/weekendSoundUtils";
+import { PDF_RATIO, PRINT_HEIGHT_PX, addWeeks, alignedRows, pageBudget, rowsInWeeks, soundLabel, weeksWithData } from "../components/weekendSoundUtils";
 
 afterEach(() => {
     cleanup();
@@ -23,12 +23,25 @@ describe("hoja Fin de semana + Sonido: utilidades", () => {
         expect(rowsInWeeks(rows, "2026-12-19", 0)).toEqual([]);
     });
 
-    it("cuenta las semanas hasta el último sábado programado de cualquiera de las dos", () => {
+    it("cuenta las semanas hasta el último sábado que tienen las dos", () => {
         const weekend = [{ date: "2026-12-19" }, { date: "2026-12-26" }];
         const sound = [{ date: "2026-12-19" }, { date: "2027-01-16" }];
-        expect(weeksWithData("2026-12-19", weekend, sound)).toBe(5);
+        // termina en el menor de los dos finales (26 de diciembre)
+        expect(weeksWithData("2026-12-19", weekend, sound)).toBe(2);
+        expect(weeksWithData("2026-12-19", weekend, [])).toBe(2);
         expect(weeksWithData("2026-12-19", [], [])).toBe(0);
         expect(weeksWithData("2027-02-06", weekend, sound)).toBe(0);
+    });
+
+    it("las dos hojas tienen las mismas fechas, con fila vacía donde falte", () => {
+        const weekend = [{ date: "2026-12-19", president: "A" }, { date: "2027-01-02", president: "B" }];
+        const sound = [{ date: "2026-12-19", label: "17 - 19 DE DICIEMBRE", audio: "C" }, { date: "2026-12-26", label: "24 - 26 DE DICIEMBRE", audio: "D" }, { date: "2027-01-09", audio: "E" }];
+        const out = alignedRows(weekend, sound, "2026-12-19", 3);
+        expect(out.weekend.map((r) => r.date)).toEqual(["2026-12-19", "2026-12-26", "2027-01-02"]);
+        expect(out.sound.map((r) => r.date)).toEqual(["2026-12-19", "2026-12-26", "2027-01-02"]);
+        expect(out.weekend[1]).toEqual({ date: "2026-12-26", president: null, reader: null });
+        expect(out.sound[2]).toMatchObject({ midweek_date: "2026-12-31", label: "31 DE DICIEMBRE - 2 DE ENERO", audio: null });
+        expect(soundLabel("2026-12-19")).toBe("17 - 19 DE DICIEMBRE");
     });
 
     it("el alto disponible es el menor entre impresión y PDF", () => {
@@ -58,7 +71,7 @@ describe("hoja Fin de semana + Sonido en /imprimir", () => {
         await waitFor(() => expect(screen.getByText("ANA PÉREZ")).toBeTruthy());
         expect(screen.getByText("MARTA")).toBeTruthy();
         expect(screen.getByText("PROGRAMACION DE SONIDO DICIEMBRE")).toBeTruthy();
-        expect(screen.getByText(/1 semana \(las que caben en una hoja\)/)).toBeTruthy();
+        expect(screen.getByText(/1 semana en cada programa/)).toBeTruthy();
         expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/programs/weekend?start=2026-12-19&weeks=26"));
         expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/programs/sound?start=2026-12-19&weeks=26"));
         expect(document.getElementById("printable-area-weekend-sound")).toBeTruthy();
