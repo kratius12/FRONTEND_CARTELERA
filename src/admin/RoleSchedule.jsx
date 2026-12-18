@@ -574,6 +574,20 @@ function RowEditor({ config, words: w, call, token, logout, row, takenDates, def
     >
       <form onSubmit={save} className="adm-stack">
         <div className="adm-form-grid">
+          {config.hasMidweek && (
+            <label className="adm-field">
+              <span className="adm-label">Reunión de entre semana</span>
+              <input
+                className="adm-input"
+                type="date"
+                value={shownMidweek}
+                min={addDays(date, -5)}
+                max={addDays(date, -1)}
+                onChange={(e) => setMidweek(e.target.value)}
+              />
+              <span className="adm-help">Cámbiala solo si esa semana la reunión cae otro día.</span>
+            </label>
+          )}
           {isNew ? (
             <label className="adm-field">
               <span className="adm-label">Sábado</span>
@@ -587,20 +601,7 @@ function RowEditor({ config, words: w, call, token, logout, row, takenDates, def
               <strong>{row.label}</strong>
             </div>
           )}
-          {config.hasMidweek ? (
-            <label className="adm-field">
-              <span className="adm-label">Reunión de entre semana</span>
-              <input
-                className="adm-input"
-                type="date"
-                value={shownMidweek}
-                min={addDays(date, -5)}
-                max={addDays(date, -1)}
-                onChange={(e) => setMidweek(e.target.value)}
-              />
-              <span className="adm-help">Cámbiala solo si esa semana la reunión cae otro día.</span>
-            </label>
-          ) : (
+          {!config.hasMidweek && (
             <div className="adm-detail">
               <span>Semana que se revisa</span>
               <strong>{weekRange(date)}</strong>
