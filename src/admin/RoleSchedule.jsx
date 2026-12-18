@@ -96,7 +96,10 @@ function rowNotes(row, roles) {
 function rowSubline(row, thisSaturday, w) {
   const year = fromISO(row.date).getFullYear();
   const now = row.date === thisSaturday ? `${cap(w.this)} · ` : "";
-  if (row.midweek_date) return `${now}${year} · ${dayName(row.midweek_date)} y ${dayName(row.date)}`;
+  if (row.midweek_date) {
+    const [a, b] = [row.midweek_date, row.date].sort();
+    return `${now}${year} · ${dayName(a)} y ${dayName(b)}`;
+  }
   return `${now}${year} · semana ${weekRange(row.date)}`;
 }
 
